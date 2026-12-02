@@ -31,7 +31,7 @@ jobs:
       - name: 3. Download Videos
         run: |
           mkdir -p yt_output
-          
+
           if [ -n "${{ secrets.YT_COOKIES }}" ]; then
             echo "${{ secrets.YT_COOKIES }}" > cookies.txt
             COOKIE_ARG="--cookies cookies.txt"
@@ -45,11 +45,11 @@ jobs:
           while IFS= read -r URL || [ -n "$URL" ]; do
             CLEAN_URL=$(echo "$URL" | xargs)
             [ -z "$CLEAN_URL" ] && continue
-            
+
             # --no-playlist: מתעלם מפרמטר הפלייליסט בקישור סרטון
             # --playlist-items 1: אם הקישור הוא לפלייליסט שלם, מוריד רק את הראשון
             COMMON_ARGS="$COOKIE_ARG --no-playlist --playlist-items 1 --no-restrict-filenames --windows-filenames --extractor-args youtube:player_client=android,web --js-runtimes node"
-            
+
             if [ "$FORMAT" = "mp3" ]; then
               yt-dlp $COMMON_ARGS -x --audio-format mp3 --embed-thumbnail --add-metadata -o "yt_output/%(title)s.%(ext)s" "$CLEAN_URL"
             else
@@ -62,13 +62,15 @@ jobs:
         shell: python
         env:
           FILTER_SECRET: ${{ secrets.FILTER_LIST }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           import os
           import shutil
 
           filter_content = os.environ.get('FILTER_SECRET', '')
           bad_words = [line.strip().lower() for line in filter_content.split('\n') if line.strip()]
-          
+          run_number = os.environ['RUN_NUMBER']
+
           source_dir = "yt_output"
           if not os.path.exists(source_dir):
               print("No output directory found!")
@@ -89,28 +91,56 @@ jobs:
               print("No valid files found after filtering!")
               exit(1)
 
+          # שם הקובץ בהעלאה הוא באנגלית בלבד, כי GitHub מוחק אותיות שאינן לטיניות משמות קבצים.
+          # השם המקורי נשמר לתצוגה בלבד.
           if len(files_to_process) > 1:
               # אם יש כמה קבצים, נארוז ב-ZIP
-              os.system("zip -r -j 'songs_collection.zip' yt_output/*")
-              final_artifact = "songs_collection.zip"
+              final_artifact = f"songs_{run_number}.zip"
+              os.system(f"zip -r -j '{final_artifact}' yt_output/*")
+              display_name = "קובץ ZIP עם כמה שירים"
           else:
-              # אם יש קובץ אחד, ננקה את שמו מפסיקים כדי לא לשבור את ה-Release
               old_name = files_to_process[0]
-              new_name = old_name.replace(",", " ").replace(";", " ") 
-              shutil.move(os.path.join(source_dir, old_name), new_name)
-              final_artifact = new_name
+              ext = os.path.splitext(old_name)[1]
+              final_artifact = f"song_{run_number}{ext}"
+              shutil.move(os.path.join(source_dir, old_name), final_artifact)
+              display_name = os.path.splitext(old_name)[0].replace("\n", " ")
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          download_url = f"https://github.com/{repo}/releases/download/v{run_number}/{final_artifact}"
+          release_url = f"https://github.com/{repo}/releases/tag/v{run_number}"
 
           print(f"Final Artifact: {final_artifact}")
-          
+          print(f"Direct download: {download_url}")
+
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as f:
               f.write(f"FINAL_ARTIFACT={final_artifact}\n")
+              f.write(f"DISPLAY_NAME={display_name}\n")
+              f.write(f"DOWNLOAD_URL={download_url}\n")
+              f.write(f"RELEASE_URL={release_url}\n")
 
       - name: 5. Create Release
         uses: ncipollo/release-action@v1
         with:
           artifacts: "${{ env.FINAL_ARTIFACT }}"
           tag: "v${{ github.run_number }}"
-          name: "הורדה מספר ${{ github.run_number }}"
-          body: "ההורדה מוכנה! (רק שיר אחד לכל קישור)"
+          name: "הורדה מספר ${{ github.run_number }} - ${{ env.DISPLAY_NAME }}"
+          body: "ההורדה מוכנה! (רק שיר אחד לכל קישור)\n\nהורדה ישירה: ${{ env.DOWNLOAD_URL }}"
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
+          makeLatest: true
+
+      - name: 6. Show Direct Link
+        run: |
+          echo "=============================================="
+          echo "הורדה ישירה:  $DOWNLOAD_URL"
+          echo "עמוד ההורדה:  $RELEASE_URL"
+          echo "=============================================="
+          {
+            echo "## ✅ ההורדה מוכנה"
+            echo ""
+            echo "**$DISPLAY_NAME**"
+            echo ""
+            echo "### ⬇️ [לחץ כאן להורדה ישירה]($DOWNLOAD_URL)"
+            echo ""
+            echo "[עמוד ההורדה]($RELEASE_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
