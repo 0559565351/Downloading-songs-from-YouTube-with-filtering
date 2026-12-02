@@ -131,6 +131,7 @@ jobs:
 
       - name: 6. Show Direct Link
         run: |
+          echo "::notice title=ההורדה מוכנה::$DOWNLOAD_URL"
           echo "=============================================="
           echo "הורדה ישירה:  $DOWNLOAD_URL"
           echo "עמוד ההורדה:  $RELEASE_URL"
