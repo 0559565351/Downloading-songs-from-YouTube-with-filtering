@@ -25,7 +25,7 @@ jobs:
       - name: 2. Install Dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          sudo curl -fsSL https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
           sudo chmod a+rx /usr/local/bin/yt-dlp
 
       - name: 3. Download Videos
@@ -48,7 +48,7 @@ jobs:
 
             # --no-playlist: מתעלם מפרמטר הפלייליסט בקישור סרטון
             # --playlist-items 1: אם הקישור הוא לפלייליסט שלם, מוריד רק את הראשון
-            COMMON_ARGS="$COOKIE_ARG --no-playlist --playlist-items 1 --no-restrict-filenames --windows-filenames --extractor-args youtube:player_client=android,web --js-runtimes node"
+            COMMON_ARGS="$COOKIE_ARG --no-playlist --playlist-items 1 --no-restrict-filenames --windows-filenames --js-runtimes node"
 
             if [ "$FORMAT" = "mp3" ]; then
               yt-dlp $COMMON_ARGS -x --audio-format mp3 --embed-thumbnail --add-metadata -o "yt_output/%(title)s.%(ext)s" "$CLEAN_URL"
