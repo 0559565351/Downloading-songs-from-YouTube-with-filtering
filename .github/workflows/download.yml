@@ -39,7 +39,10 @@ jobs:
           "$RUNNER_TEMP/yt-dlp-venv/bin/pip" install --upgrade pip
           "$RUNNER_TEMP/yt-dlp-venv/bin/pip" install --upgrade 'yt-dlp[default,curl-cffi]'
           echo "$RUNNER_TEMP/yt-dlp-venv/bin" >> "$GITHUB_PATH"
-          yt-dlp --version
+          "$RUNNER_TEMP/yt-dlp-venv/bin/yt-dlp" --version
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
 
       - name: 3. Download Videos
         env:
@@ -77,7 +80,6 @@ jobs:
               --playlist-items 1
               --no-restrict-filenames
               --windows-filenames
-              --js-runtimes node
               --retries 3
               --fragment-retries 3
               --socket-timeout 30
